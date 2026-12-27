@@ -442,6 +442,71 @@ def render_spaced(font, text, color, spacing):
     return surf
 
 
+def wrap_text(font, text, max_width):
+    lines = []
+    for paragraph in text.split("\n"):
+        words = paragraph.split()
+        line = ""
+        for word in words:
+            test = word if not line else line + " " + word
+            if font.size(test)[0] <= max_width:
+                line = test
+            else:
+                if line:
+                    lines.append(line)
+                line = word
+        if line:
+            lines.append(line)
+        lines.append("")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def render_birthday_message():
+    ivory = (244, 234, 214)
+    champagne = (236, 208, 140)
+    body_font = make_font(22, italic=True)
+    heading_font = make_font(24, bold=True)
+    max_width = 680
+
+    paragraphs = [
+        ("Happy Birthday!", True),
+        ("In a world full of different people, some stand out in ways that are difficult to explain. "
+         "And somehow, you're one of those people.", False),
+        ("I hope this new chapter of your life brings you happiness, beautiful memories, and the courage "
+         "to pursue everything you've ever dreamed of. I hope you learn to appreciate yourself a little more, "
+         "see yourself beyond your doubts, and recognize just how much you have to offer.", False),
+        ("I may not have the perfect words to describe what makes you special, but I know that there's "
+         "something about you worth appreciating, something no grimoire could ever contain.", False),
+        ("Keep being yourself, keep growing, and never stop believing in what you're capable of.", False),
+        ("Happy Birthday! I hope life treats you kindly. :))", True),
+    ]
+
+    rendered = []
+    height = 0
+    for paragraph_index, (text, is_heading) in enumerate(paragraphs):
+        font = heading_font if is_heading else body_font
+        lines = wrap_text(font, text, max_width)
+        for line in lines:
+            surf = font.render(line, True, champagne if is_heading else ivory).convert_alpha()
+            rendered.append((surf, is_heading))
+            height += surf.get_height()
+        if paragraph_index < len(paragraphs) - 1:
+            rendered.append((None, False))
+            height += 10
+
+    message = pygame.Surface((max_width, height), pygame.SRCALPHA)
+    y = 0
+    for surf, is_heading in rendered:
+        if surf is None:
+            y += 10
+            continue
+        message.blit(surf, surf.get_rect(centerx=max_width // 2, top=y))
+        y += surf.get_height()
+    return message
+
+
 def gold_gradient(surf):
     w, h = surf.get_size()
     t = np.linspace(0, 1, h)
@@ -914,7 +979,7 @@ class Game:
         except pygame.error:
             self.screen = pygame.display.set_mode((W, H))
         pygame.display.set_caption("Make a Wish")
-        pygame.mouse.set_visible(False)
+        pygame.mouse.set_visible(True)
         self.clock = pygame.time.Clock()
         self.nr = np.random.default_rng()
         self.build_assets()
@@ -988,6 +1053,7 @@ class Game:
         tx["press_enter"] = render_spaced(f_it28, "Press ENTER to begin", (255, 226, 160), 0)
         tx["sub_wish"] = render_spaced(f_it34, "Now let the beautiful things begin.", ivory, 0)
         tx["sub_hb"] = render_spaced(f_it34, "May every little wish find its way to you.", ivory, 0)
+        tx["birthday_message"] = render_birthday_message()
         tx["replay"] = render_spaced(f_it24, "Press R to replay", (255, 226, 160), 0)
         tx["footer"] = render_spaced(f_small, "R  restart        F  fullscreen        ESC  exit", (200, 190, 170), 1)
         self.tx = tx
@@ -1036,6 +1102,8 @@ class Game:
         self.cake_p = 0.0
         self.cake_y = CAKE_Y + 720
         self.revealed = False
+        self.birthday_modal_open = False
+        self.birthday_close_rect = pygame.Rect(0, 0, 0, 0)
         self.state = ""
         self.set_state(to)
 
@@ -1074,6 +1142,7 @@ class Game:
             self.warm_t = 1.0
             self.gold_t, self.gold_rate = 0.42, 0.8
             self.spot_t = 1.0
+            self.birthday_modal_open = True
             self.conf.spawn(220, -760, -20, self.nr)
 
     def on_enter(self):
@@ -1263,6 +1332,42 @@ class Game:
         surf.set_alpha(int(255 * clamp(a)))
         self.screen.blit(surf, surf.get_rect(center=(int(cx), int(cy))))
 
+    def draw_birthday_modal(self, alpha):
+        if alpha <= 0.01:
+            return
+
+        scr = self.screen
+        a = clamp(alpha)
+
+        overlay = pygame.Surface((W, H), pygame.SRCALPHA)
+        overlay.fill((3, 7, 24, int(155 * a)))
+        scr.blit(overlay, (0, 0))
+
+        rect = pygame.Rect(40, 340, 720, 480)
+        panel = pygame.Surface(rect.size, pygame.SRCALPHA)
+        panel.fill((18, 18, 42, int(238 * a)))
+        pygame.draw.rect(panel, (236, 208, 140, int(220 * a)), panel.get_rect(), 3, border_radius=24)
+        pygame.draw.rect(panel, (255, 255, 255, int(24 * a)), panel.get_rect().inflate(-10, -10), 1, border_radius=18)
+
+        message = self.tx["birthday_message"].copy()
+        if message.get_height() > 400:
+            message = pygame.transform.smoothscale(message, (680, 400))
+        message.set_alpha(int(255 * a))
+        panel.blit(message, message.get_rect(center=(rect.width // 2, rect.height // 2)))
+
+        close_rect = pygame.Rect(rect.right - 62, rect.top + 18, 44, 44)
+        pygame.draw.circle(panel, (236, 208, 140, int(210 * a)), (close_rect.centerx - rect.left, close_rect.centery - rect.top), 22)
+        cross_center = (close_rect.centerx - rect.left, close_rect.centery - rect.top)
+        pygame.draw.line(panel, (28, 28, 55, int(255 * a)),
+                         (cross_center[0] - 8, cross_center[1] - 8),
+                         (cross_center[0] + 8, cross_center[1] + 8), 4)
+        pygame.draw.line(panel, (28, 28, 55, int(255 * a)),
+                         (cross_center[0] + 8, cross_center[1] - 8),
+                         (cross_center[0] - 8, cross_center[1] + 8), 4)
+
+        scr.blit(panel, rect.topleft)
+        self.birthday_close_rect = close_rect
+
     def draw_cake(self):
         scr = self.screen
         y0 = int(self.cake_y)
@@ -1422,10 +1527,12 @@ class Game:
             if fo > 0.01:
                 self.ln_wish.draw(scr, 400, 190, 99, alpha=fo)
                 self.blit_center(tx["sub_wish"], 400, 265, fo)
+            if self.birthday_modal_open:
+                modal_alpha = smooth((ts - 2.8) / 1.0)
+                self.draw_birthday_modal(modal_alpha)
             self.gl_text.add(scr, 400, 995, 0.38 * smooth((ts - 0.3) / 1.2))
             self.ln_happy.draw(scr, 400, 950, ts - 0.5, wave_t=t)
             self.ln_bday.draw(scr, 400, 1035, ts - 0.9, wave_t=t)
-            self.blit_center(tx["sub_hb"], 400, 1110, smooth((ts - 2.8) / 1.2))
             if ts > 9.0:
                 self.blit_center(tx["replay"], 400, 1148, smooth((ts - 9.0) / 1.0) * (0.5 + 0.5 * math.sin(t * 2.2)))
         if st not in ("celebrate",) or ts < 9.0:
@@ -1438,6 +1545,9 @@ class Game:
             for e in pygame.event.get():
                 if e.type == pygame.QUIT:
                     return
+                if e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
+                    if self.birthday_modal_open and self.birthday_close_rect.collidepoint(e.pos):
+                        self.birthday_modal_open = False
                 if e.type == pygame.KEYDOWN:
                     if e.key == pygame.K_ESCAPE:
                         return
