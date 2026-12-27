@@ -20,6 +20,7 @@ No external image / video / audio assets are used: everything is drawn procedura
 import math
 import random
 import sys
+import asyncio
 
 import numpy as np
 import pygame
@@ -1539,7 +1540,7 @@ class Game:
             self.blit_center(tx["footer"], 400, 1176, 0.36)
 
     # ------------------------------------------------------------------ main loop
-    def run(self):
+    async def run(self):
         while True:
             dt = min(self.clock.tick(FPS) / 1000.0, 0.05)
             for e in pygame.event.get():
@@ -1563,14 +1564,14 @@ class Game:
             self.update(dt)
             self.draw()
             pygame.display.flip()
+            await asyncio.sleep(0)
 
 
-def main():
+async def main():
     game = Game()
-    game.run()
+    await game.run()
     pygame.quit()
-    sys.exit()
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

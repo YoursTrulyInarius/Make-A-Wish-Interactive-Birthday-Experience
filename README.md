@@ -23,6 +23,17 @@ Make a wish, gather the magical energy, and blow out the birthday candles! This 
 - Pygame
 - NumPy
 
+## 🌐 Run in a Browser
+
+The desktop app can also run in a browser using Pygbag.
+
+```bash
+pip install -r requirements.txt
+python -m pygbag --ume_block 0 .
+```
+
+Open the local URL printed by Pygbag. To publish it automatically on GitHub Pages, enable **Pages** in repository settings and select **GitHub Actions** as the source. The included deployment workflow will build and publish `main` after each push.
+
 ## 📁 Project Structure
 
 ```text
